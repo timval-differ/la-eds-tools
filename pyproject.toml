@@ -130,7 +130,6 @@ where = ["src"]
 [project.entry-points.'nomad.plugin']
 parser_entry_point = "laeds_tools.parsers:parser_entry_point"
 schema_package_entry_point = "laeds_tools.schema_packages:schema_package_entry_point"
-normalizer_entry_point = "laeds_tools.normalizers:normalizer_entry_point"
 example_upload_entry_point = "laeds_tools.example_uploads:example_upload_entry_point"
 
 [tool.cruft]
