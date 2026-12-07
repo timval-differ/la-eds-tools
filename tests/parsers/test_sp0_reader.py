@@ -68,7 +68,7 @@ def _sp0(settings: str, rows: str = '', counts: str = ' 1\n 2\n') -> bytes:
         ),
         pytest.param(
             _sp0('"Name"\n"x"\n', '"Number of Channels",2,3\n'),
-            r'expected "key",value',
+            r'^bad\.sp0:5: expected "key",value',
             id='parameter-row-with-two-values',
         ),
         pytest.param(
@@ -88,7 +88,7 @@ def test_repeated_setting_names_are_kept_apart():
     assert spec.settings == {'Name': 'x', 'Mtch': 1, 'Mtch_2': 2, 'High': 3}
 
 
-def test_non_ascii_byte_in_a_name_is_read():
-    spec = parse_sp0_bytes(_sp0('"Name","kV"\n"25\xb0C",30\n'))
-    assert spec.settings['Name'] == '25°C'
+def test_non_ascii_bytes_in_the_settings_are_read():
+    spec = parse_sp0_bytes(_sp0('"Name","T\xb0"\n"25\xb0C",30\n'))
+    assert spec.settings == {'Name': '25°C', 'T°': 30}
     assert spec.counts == [1, 2]
