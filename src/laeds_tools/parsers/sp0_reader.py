@@ -4,7 +4,7 @@ Kept free of NOMAD imports so it can be used and tested on its own.
 
 File layout (as written by Iridium V5.13)::
 
-    Iridium V5.13                 <- software/version line
+    Iridium V5.13                 <- software/version line (some files lack it)
     Spectrum
     <blank>
     OriginalSpectrum
@@ -29,7 +29,7 @@ BLOCK_END_PREFIX = '***End'
 
 @dataclass
 class Sp0Spectrum:
-    software_version: str
+    software_version: str | None  # None when the file has no version line
     preamble: list[str]
     settings: dict[str, object]
     blocks: dict[str, dict[str, object]]
@@ -95,10 +95,14 @@ def parse_sp0_bytes(content: bytes, source: str = '<sp0>') -> Sp0Spectrum:
 
 
 def _parse_lines(lines: list[str], path: str) -> Sp0Spectrum:
-    if not lines or not lines[0].startswith('Iridium'):
+    # Some files lack the version line and start at the 'Spectrum' line.
+    if lines and lines[0].startswith('Iridium'):
+        software_version: str | None = lines[0].strip()
+        start = 1
+    elif lines and lines[0].strip() == 'Spectrum':
+        software_version, start = None, 0
+    else:
         raise ValueError(f'{path}: not an Iridium .sp0 file (first line: {lines[:1]})')
-
-    software_version = lines[0].strip()
 
     # Settings name/value rows: the first two lines starting with a quote.
     first_quoted = next(
@@ -106,7 +110,7 @@ def _parse_lines(lines: list[str], path: str) -> Sp0Spectrum:
     )
     if first_quoted is None or first_quoted + 1 >= len(lines):
         raise ValueError(f'{path}: settings rows not found')
-    preamble = [line.strip() for line in lines[1:first_quoted] if line.strip()]
+    preamble = [line.strip() for line in lines[start:first_quoted] if line.strip()]
     names = _dedupe_names(_csv_row(lines[first_quoted]))
     values = _csv_row(lines[first_quoted + 1])
     if len(names) != len(values):

@@ -6,6 +6,10 @@ which NOMAD could not interpret. The parser creates an editable
 filament current, pressure, light) can be filled in manually; the
 filenames that carry them are typed by hand and not reliable.
 
+A `.sp0` file normally starts with the Iridium version line (e.g.
+`Iridium V5.13`). Some files lack it and start at `Spectrum`; they are read
+too, without a software version.
+
 This `nomad` plugin was generated with `Cookiecutter` along with `@nomad`'s [`cookiecutter-nomad-plugin`](https://github.com/FAIRmat-NFDI/cookiecutter-nomad-plugin) template.
 
 ## Development

@@ -1,5 +1,6 @@
 import json
 import os.path
+import re
 import shutil
 
 import pytest
@@ -28,6 +29,37 @@ def test_parse_creates_eln_entry(tmp_path):
     eln = parse(str(eln_file))[0]
     normalize_all(eln)
     assert int(eln.data.counts.sum()) == 873943  # noqa: PLR2004
+
+
+def test_parse_matches_sp0_without_version_line(tmp_path):
+    # Such files start at 'Spectrum' (CRLF, as Iridium writes them).
+    with open(EXAMPLE, encoding='ascii') as f:
+        lines = f.read().splitlines()
+    sp0 = tmp_path / 'no_version.sp0'
+    sp0.write_bytes(('\r\n'.join(lines[1:]) + '\r\n').encode('ascii'))
+
+    archives = parse(str(sp0))
+    assert archives, 'Sp0Parser did not match the .sp0 file without version line'
+    assert (tmp_path / 'no_version.archive.json').exists()
+
+
+@pytest.mark.parametrize(
+    ('start', 'matches'),
+    [
+        ('Iridium V5.13\r\nSpectrum\r\n', True),
+        ('Spectrum\r\n\r\nOriginalSpectrum\r\n', True),
+        ('Spectrum\n\nOriginalSpectrum\n', True),
+        ('Spectrum2\r\n', False),
+        ('Spectrumfoo\n', False),
+        ('something else\n', False),
+    ],
+)
+def test_contents_re_matches_both_file_starts(start, matches):
+    # NOMAD searches the start of the decoded file with the compiled pattern.
+    from laeds_tools.parsers import parser_entry_point
+
+    pattern = re.compile(parser_entry_point.mainfile_contents_re)
+    assert bool(pattern.search(start)) is matches
 
 
 def test_parse_malformed_sp0_fails_without_eln_entry(tmp_path):
