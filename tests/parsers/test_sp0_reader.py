@@ -2,7 +2,7 @@ import os.path
 
 import pytest
 
-from laeds_tools.parsers.sp0_reader import read_sp0
+from laeds_tools.parsers.sp0_reader import parse_sp0_bytes, read_sp0
 
 EXAMPLE = os.path.join(
     os.path.dirname(__file__), os.pardir, 'data', 'example_light-on.sp0'
@@ -43,3 +43,52 @@ def test_rejects_channel_count_mismatch(tmp_path):
     truncated.write_text('\n'.join(lines[:-10]) + '\n')
     with pytest.raises(ValueError, match='4096 channels but found 4086'):
         read_sp0(str(truncated))
+
+
+def _sp0(settings: str, rows: str = '', counts: str = ' 1\n 2\n') -> bytes:
+    return f'Iridium V5.13\nSpectrum\n{settings}{rows}{counts}'.encode('latin-1')
+
+
+@pytest.mark.parametrize(
+    'content, message',
+    [
+        pytest.param(b'', 'not an Iridium', id='empty-file'),
+        pytest.param(
+            b'Iridium V5.13\nSpectrum\n', 'settings rows not found', id='no-settings'
+        ),
+        pytest.param(
+            b'Iridium V5.13\n"Name","kV"\n',
+            'settings rows not found',
+            id='settings-names-without-values',
+        ),
+        pytest.param(
+            _sp0('"Name","kV"\n"x"\n'),
+            'settings header has 2 names but 1 values',
+            id='settings-names-and-values-differ',
+        ),
+        pytest.param(
+            _sp0('"Name"\n"x"\n', '"Number of Channels",2,3\n'),
+            r'^bad\.sp0:5: expected "key",value',
+            id='parameter-row-with-two-values',
+        ),
+        pytest.param(
+            _sp0('"Name"\n"x"\n', counts=' 1\n 2.5\n'),
+            'non-integer value in channel data',
+            id='non-integer-count',
+        ),
+    ],
+)
+def test_rejects_malformed_content(content, message):
+    with pytest.raises(ValueError, match=message):
+        parse_sp0_bytes(content, source='bad.sp0')
+
+
+def test_repeated_setting_names_are_kept_apart():
+    spec = parse_sp0_bytes(_sp0('"Name","Mtch","Mtch","High"\n"x",1,2,3\n'))
+    assert spec.settings == {'Name': 'x', 'Mtch': 1, 'Mtch_2': 2, 'High': 3}
+
+
+def test_non_ascii_bytes_in_the_settings_are_read():
+    spec = parse_sp0_bytes(_sp0('"Name","T\xb0"\n"25\xb0C",30\n'))
+    assert spec.settings == {'Name': '25°C', 'T°': 30}
+    assert spec.counts == [1, 2]
