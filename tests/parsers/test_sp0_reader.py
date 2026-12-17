@@ -29,6 +29,23 @@ def test_read_example():
     assert spec.parameters['Number of Channels'] == 4096  # noqa: PLR2004
 
 
+def test_reads_file_without_version_line(tmp_path):
+    # Some exports start at the 'Spectrum' line, without 'Iridium V5.13'.
+    with open(EXAMPLE, encoding='ascii') as f:
+        lines = f.read().splitlines()
+    no_version = tmp_path / 'no_version.sp0'
+    no_version.write_text('\n'.join(lines[1:]) + '\n')
+
+    spec = read_sp0(str(no_version))
+    full = read_sp0(EXAMPLE)
+
+    assert spec.software_version is None
+    assert spec.preamble == full.preamble
+    assert spec.settings == full.settings
+    assert spec.blocks == full.blocks
+    assert spec.counts == full.counts
+
+
 def test_rejects_non_iridium(tmp_path):
     bad = tmp_path / 'bad.sp0'
     bad.write_text('something else\n')
